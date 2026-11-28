@@ -16,24 +16,25 @@ class SsoConsumeController extends Controller
      */
     public function __invoke(Request $request): RedirectResponse
     {
-        $secret = (string) config('services.sso.secret', '');
+        $secret = trim((string) config('services.sso.secret', ''));
         if ($secret === '') {
             abort(503, 'SSO is not configured.');
         }
 
         $email = strtolower(trim((string) $request->query('email', '')));
-        $expires = (int) $request->query('expires', 0);
-        $nonce = (string) $request->query('nonce', '');
-        $signature = (string) $request->query('signature', '');
+        $expires = (string) (int) $request->query('expires', 0);
+        $nonce = trim((string) $request->query('nonce', ''));
+        $signature = strtolower(trim((string) $request->query('signature', '')));
 
-        if ($email === '' || $expires < 1 || $nonce === '' || $signature === '') {
+        if ($email === '' || (int) $expires < 1 || $nonce === '' || $signature === '') {
             abort(403, 'Invalid SSO link.');
         }
 
-        if ($expires < time()) {
+        if ((int) $expires < time()) {
             abort(403, 'SSO link expired. Open DIG again from the other portal.');
         }
 
+        // Must match Portal A: email|expires|nonce  (expires as digits string)
         $payload = $email.'|'.$expires.'|'.$nonce;
         $expected = hash_hmac('sha256', $payload, $secret);
 
