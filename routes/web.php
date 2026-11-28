@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SsoConsumeController;
 use App\Livewire\Admin\Attendance\AttendanceGate;
 use App\Models\HotelVoucher;
 use App\Models\Invoice;
@@ -14,6 +15,14 @@ use Illuminate\Support\Facades\Route;
 Route::match(['get', 'head', 'post'], '/', function () {
     return redirect()->route('login');
 });
+
+/**
+ * One-click jump from Portal A (signed, short-lived, one-time).
+ * Built by Portal A — do not bookmark this URL.
+ */
+Route::get('/sso/consume', SsoConsumeController::class)
+    ->middleware('throttle:20,1')
+    ->name('sso.consume');
 
 /**
  * Cron / scheduled URL — hit once a day (e.g. 9:00 AM).

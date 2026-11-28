@@ -463,6 +463,18 @@ button.admin-nav-link {
     -webkit-appearance: none;
 }
 
+a.admin-nav-link--portal-back {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+a.admin-nav-link--portal-back:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
 button.admin-nav-link:not(.admin-nav-link--active) {
     background: transparent;
 }

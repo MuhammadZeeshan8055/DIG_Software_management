@@ -14,6 +14,30 @@
     </div>
 
     <nav class="admin-sidebar__nav">
+        @if(filled(config('services.sso.portal_a_url')))
+            <div class="admin-nav-section">
+                <p class="admin-nav-section__label">Other portal</p>
+                <ul>
+                    <li>
+                        <a
+                            href="{{ config('services.sso.portal_a_url') }}"
+                            class="admin-nav-link admin-nav-link--portal-back"
+                        >
+                            <span class="admin-nav-link__inner">
+                                <span class="admin-nav-link__icon-box">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <line x1="19" y1="12" x2="5" y2="12"/>
+                                        <polyline points="12 19 5 12 12 5"/>
+                                    </svg>
+                                </span>
+                                <span class="admin-nav-link__label">{{ config('services.sso.portal_a_label', 'Back to Portal') }}</span>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        @endif
+
         <div class="admin-nav-section">
             <p class="admin-nav-section__label">Workspace</p>
             <ul>

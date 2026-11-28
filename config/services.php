@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Portal A ↔ DIG one-click SSO jump
+    |--------------------------------------------------------------------------
+    | Same SSO_SECRET on both portals. Portal A signs a short-lived URL;
+    | DIG verifies it and logs in the matching super_admin user.
+    */
+    'sso' => [
+        'secret' => env('SSO_SECRET', ''),
+        'portal_a_url' => env('PORTAL_A_URL', ''),
+        'portal_a_label' => env('PORTAL_A_LABEL', 'Back to Portal'),
+    ],
+
 ];
