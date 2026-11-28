@@ -14,7 +14,10 @@
     </div>
 
     <nav class="admin-sidebar__nav">
-        @if(filled(config('services.sso.portal_a_url')))
+        @if(
+            filled(config('services.sso.portal_a_url'))
+            && in_array(strtolower((string) auth()->user()?->email), config('services.sso.portal_a_emails', []), true)
+        )
             <div class="admin-nav-section">
                 <p class="admin-nav-section__label">Other portal</p>
                 <ul>

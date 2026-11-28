@@ -46,6 +46,11 @@ return [
         'secret' => env('SSO_SECRET', ''),
         'portal_a_url' => env('PORTAL_A_URL', ''),
         'portal_a_label' => env('PORTAL_A_LABEL', 'Back to Portal'),
+        // Comma-separated emails that may see "Back to Portal"
+        'portal_a_emails' => array_values(array_filter(array_map(
+            'strtolower',
+            array_map('trim', explode(',', (string) env('PORTAL_A_EMAILS', 'zunair3003@gmail.com')))
+        ))),
     ],
 
 ];
