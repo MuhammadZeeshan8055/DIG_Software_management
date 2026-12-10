@@ -1,7 +1,7 @@
 <div
     class="sales-report-page"
     @sales-report-panel-opened.window="$wire.$refresh()"
-    x-data="{ importOpen: false }"
+    x-data="{ panel: null }"
     x-effect="document.body.classList.toggle('mu-modal-open', !!$wire.showReplaceConfirm)"
     x-on:destroy="document.body.classList.remove('mu-modal-open')"
 >
@@ -31,27 +31,22 @@
             <div class="data-panel__head sales-report__head">
                 <div>
                     <h3 class="data-panel__title">Sales Report</h3>
-                    <p class="import-ticket__hint">Import your monthly travel Excel. Profit = Received − Payable.</p>
+                    <p class="import-ticket__hint">Add a sale by form or import Excel. Profit = Received − Payable.</p>
                 </div>
-                <button
-                    type="button"
-                    class="sales-report__toggle"
-                    @click="importOpen = !importOpen"
-                    :aria-expanded="importOpen.toString()"
-                >
-                    <span x-text="importOpen ? 'Hide import' : 'Import Excel'"></span>
-                    <svg
-                        class="sales-report__toggle-chevron"
-                        :class="{ 'sales-report__toggle-chevron--open': importOpen }"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        aria-hidden="true"
-                    >
-                        <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
+                <div class="sales-report__toggles">
+                    <button
+                        type="button"
+                        class="sales-report__toggle"
+                        :class="{ 'sales-report__toggle--active': panel === 'form' }"
+                        @click="panel = panel === 'form' ? null : 'form'"
+                    >Add entry</button>
+                    <button
+                        type="button"
+                        class="sales-report__toggle"
+                        :class="{ 'sales-report__toggle--active': panel === 'import' }"
+                        @click="panel = panel === 'import' ? null : 'import'"
+                    >Import Excel</button>
+                </div>
             </div>
 
             <div class="import-ticket__body sales-report__body">
@@ -66,16 +61,91 @@
                     </label>
                 </div>
 
+                {{-- Manual entry form --}}
                 <div
                     class="sales-report__import-panel"
-                    x-show="importOpen"
+                    x-show="panel === 'form'"
                     x-cloak
-                    x-transition:enter="sales-report-collapse-enter"
-                    x-transition:enter-start="sales-report-collapse-enter-start"
-                    x-transition:enter-end="sales-report-collapse-enter-end"
-                    x-transition:leave="sales-report-collapse-leave"
-                    x-transition:leave-start="sales-report-collapse-leave-start"
-                    x-transition:leave-end="sales-report-collapse-leave-end"
+                    style="display: none;"
+                >
+                    <form
+                        wire:submit.prevent="saveEntry"
+                        class="sales-report-entry"
+                        x-data="{
+                            n(v) { return parseFloat(String(v ?? '0').replace(/,/g, '')) || 0; },
+                            payable: @js($payable),
+                            received: @js($received),
+                            profit() { return (this.n(this.received) - this.n(this.payable)).toFixed(2); }
+                        }"
+                    >
+                        {{-- Section: Basic trip details --}}
+                        <section class="sales-report-entry__section">
+                            <header class="sales-report-entry__head">
+                                <h4 class="sales-report-entry__title">1. Passenger &amp; flight</h4>
+                            </header>
+                            <div class="sales-report-entry__grid">
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Date</span>
+                                    <input type="date" class="import-ticket__input" wire:model="sale_date">
+                                    @error('sale_date') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Passenger Name</span>
+                                    <input type="text" class="import-ticket__input" wire:model="passenger_name" placeholder="Passenger name">
+                                    @error('passenger_name') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Sector</span>
+                                    <input type="text" class="import-ticket__input" wire:model="sector" placeholder="e.g. LHE-JED">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Airline</span>
+                                    <input type="text" class="import-ticket__input" wire:model="airline" placeholder="Airline">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Via / PNR</span>
+                                    <input type="text" class="import-ticket__input" wire:model="via" placeholder="PNR / Via">
+                                </label>
+                            </div>
+                        </section>
+
+                        {{-- Section: Amounts — Profit = Received − Payable --}}
+                        <section class="sales-report-entry__section">
+                            <header class="sales-report-entry__head">
+                                <h4 class="sales-report-entry__title">2. Amounts</h4>
+                            </header>
+                            <div class="sales-report-entry__grid sales-report-entry__grid--4">
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Payable</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="payable" x-model="payable" placeholder="0">
+                                    @error('payable') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Received</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="received" x-model="received" placeholder="0">
+                                    @error('received') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Profit (auto)</span>
+                                    <input type="text" class="import-ticket__input sales-report-entry__readonly" :value="profit()" readonly tabindex="-1">
+                                </label>
+                            </div>
+                        </section>
+
+                        <div class="sales-report-entry__footer">
+                            <button type="submit" class="hero-btn hero-btn--primary" wire:loading.attr="disabled" wire:target="saveEntry">
+                                <span wire:loading.remove wire:target="saveEntry">Save entry</span>
+                                <span wire:loading wire:target="saveEntry">Saving...</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- Excel import --}}
+                <div
+                    class="sales-report__import-panel"
+                    x-show="panel === 'import'"
+                    x-cloak
                     style="display: none;"
                 >
                     <form wire:submit.prevent="requestImport" class="import-ticket__upload">
@@ -236,7 +306,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ auth()->user()->isAdmin() ? 9 : 8 }}">No sales for this month yet. Import the travel sales report above.</td>
+                                <td colspan="{{ auth()->user()->isAdmin() ? 9 : 8 }}">No sales for this month yet. Add an entry or import Excel above.</td>
                             </tr>
                         @endforelse
                     </tbody>

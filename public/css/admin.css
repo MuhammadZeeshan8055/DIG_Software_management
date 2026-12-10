@@ -7674,6 +7674,104 @@ tr.leave-row--rejected td {
     gap: 12px;
 }
 
+.sales-report__toggles {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Manual entry form — sectioned layout */
+.sales-report-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sales-report-entry__section {
+    margin: 0;
+    padding: 16px 18px 18px;
+    border: 1px solid rgba(45, 58, 97, 0.1);
+    border-radius: 14px;
+    background: #f8fafc;
+}
+
+.sales-report-entry__section--summary {
+    background: rgba(1, 145, 212, 0.05);
+    border-color: rgba(1, 145, 212, 0.18);
+}
+
+.sales-report-entry__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+    margin: 0 0 14px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid rgba(45, 58, 97, 0.1);
+}
+
+.sales-report-entry__title {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--brand-navy);
+    letter-spacing: 0.01em;
+}
+
+.sales-report-entry__hint {
+    margin: 0;
+    font-size: 0.76rem;
+    color: #64748b;
+}
+
+.sales-report-entry__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 14px;
+}
+
+.sales-report-entry__grid--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sales-report-entry__readonly {
+    background: #eef2f7 !important;
+    color: #334155;
+    cursor: default;
+}
+
+.sales-report-entry__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+}
+
+@media (max-width: 900px) {
+    .sales-report-entry__grid,
+    .sales-report-entry__grid--4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .sales-report-entry__section {
+        padding: 14px;
+    }
+
+    .sales-report-entry__grid,
+    .sales-report-entry__grid--4 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.sales-report__toggle--active {
+    background: rgba(1, 145, 212, 0.14);
+    border-color: rgba(1, 145, 212, 0.45);
+}
+
 .sales-report__toggle {
     display: inline-flex;
     align-items: center;

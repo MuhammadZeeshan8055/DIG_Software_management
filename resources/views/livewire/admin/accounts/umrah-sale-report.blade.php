@@ -1,7 +1,7 @@
 <div
     class="sales-report-page"
     @umrah-sales-report-panel-opened.window="$wire.$refresh()"
-    x-data="{ importOpen: false }"
+    x-data="{ panel: null }"
     x-effect="document.body.classList.toggle('mu-modal-open', !!$wire.showReplaceConfirm)"
     x-on:destroy="document.body.classList.remove('mu-modal-open')"
 >
@@ -31,27 +31,22 @@
             <div class="data-panel__head sales-report__head">
                 <div>
                     <h3 class="data-panel__title">Umrah Sale Report</h3>
-                    <p class="import-ticket__hint">Import Umrah Ledger Sales Report. Profit / Loss / Remaining come from the Excel file.</p>
+                    <p class="import-ticket__hint">Add a sale by form or import Excel. Calculations match the Umrah Ledger formulas.</p>
                 </div>
-                <button
-                    type="button"
-                    class="sales-report__toggle"
-                    @click="importOpen = !importOpen"
-                    :aria-expanded="importOpen.toString()"
-                >
-                    <span x-text="importOpen ? 'Hide import' : 'Import Excel'"></span>
-                    <svg
-                        class="sales-report__toggle-chevron"
-                        :class="{ 'sales-report__toggle-chevron--open': importOpen }"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        aria-hidden="true"
-                    >
-                        <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
+                <div class="sales-report__toggles">
+                    <button
+                        type="button"
+                        class="sales-report__toggle"
+                        :class="{ 'sales-report__toggle--active': panel === 'form' }"
+                        @click="panel = panel === 'form' ? null : 'form'"
+                    >Add entry</button>
+                    <button
+                        type="button"
+                        class="sales-report__toggle"
+                        :class="{ 'sales-report__toggle--active': panel === 'import' }"
+                        @click="panel = panel === 'import' ? null : 'import'"
+                    >Import Excel</button>
+                </div>
             </div>
 
             <div class="import-ticket__body sales-report__body">
@@ -66,16 +61,174 @@
                     </label>
                 </div>
 
+                {{-- Manual entry form --}}
                 <div
                     class="sales-report__import-panel"
-                    x-show="importOpen"
+                    x-show="panel === 'form'"
                     x-cloak
-                    x-transition:enter="sales-report-collapse-enter"
-                    x-transition:enter-start="sales-report-collapse-enter-start"
-                    x-transition:enter-end="sales-report-collapse-enter-end"
-                    x-transition:leave="sales-report-collapse-leave"
-                    x-transition:leave-start="sales-report-collapse-leave-start"
-                    x-transition:leave-end="sales-report-collapse-leave-end"
+                    style="display: none;"
+                >
+                    <form
+                        wire:submit.prevent="saveEntry"
+                        class="sales-report-entry"
+                        x-data="{
+                            n(v) { return parseFloat(String(v ?? '0').replace(/,/g, '')) || 0; },
+                            pax: @js($total_pax),
+                            air: @js($air_ticket_pp),
+                            visa: @js($visa_cost_pp),
+                            makkah: @js($makkah_hotel_pp),
+                            madinah: @js($madinah_hotel_pp),
+                            ziarat: @js($ziarat_pp),
+                            transport: @js($transport_pp),
+                            other: @js($other_expense_pp),
+                            agent: @js($agent_profit_pp),
+                            received: @js($received),
+                            cost() {
+                                return this.n(this.air) + this.n(this.visa) + this.n(this.makkah) + this.n(this.madinah)
+                                    + this.n(this.ziarat) + this.n(this.transport) + this.n(this.other) + this.n(this.agent);
+                            },
+                            total() { return this.cost() * Math.max(1, this.n(this.pax)); },
+                            remaining() { return this.total() - this.n(this.received); },
+                            costNoAgent() { return this.total() - (this.n(this.agent) * Math.max(1, this.n(this.pax))); },
+                            profit() { return Math.max(this.n(this.received) - this.costNoAgent(), 0); },
+                            loss() { return Math.max(this.costNoAgent() - this.n(this.received), 0); },
+                            money(v) { return Number(v).toFixed(2); }
+                        }"
+                    >
+                        {{-- Section: Passenger, passport and flight info --}}
+                        <section class="sales-report-entry__section">
+                            <header class="sales-report-entry__head">
+                                <h4 class="sales-report-entry__title">1. Booking details</h4>
+                            </header>
+                            <div class="sales-report-entry__grid">
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Date</span>
+                                    <input type="date" class="import-ticket__input" wire:model="sale_date">
+                                    @error('sale_date') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">ID</span>
+                                    <input type="text" class="import-ticket__input" wire:model="booking_id" placeholder="e.g. UMR-001">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Head / Person</span>
+                                    <input type="text" class="import-ticket__input" wire:model="passenger_name" placeholder="Passenger name">
+                                    @error('passenger_name') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Passport</span>
+                                    <input type="text" class="import-ticket__input" wire:model="passport_no" placeholder="Passport no">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Total Pax</span>
+                                    <input type="number" min="1" step="1" class="import-ticket__input" wire:model="total_pax" x-model="pax">
+                                    @error('total_pax') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Airline</span>
+                                    <input type="text" class="import-ticket__input" wire:model="airline" placeholder="Airline">
+                                </label>
+                            </div>
+                        </section>
+
+                        {{-- Section: Cost / Person = sum of these fields --}}
+                        <section class="sales-report-entry__section">
+                            <header class="sales-report-entry__head">
+                                <h4 class="sales-report-entry__title">2. Per person costs</h4>
+                            </header>
+                            <div class="sales-report-entry__grid sales-report-entry__grid--4">
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Air Ticket</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="air_ticket_pp" x-model="air">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Visa</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="visa_cost_pp" x-model="visa">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Makkah Hotel</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="makkah_hotel_pp" x-model="makkah">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Madinah Hotel</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="madinah_hotel_pp" x-model="madinah">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Ziarat</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="ziarat_pp" x-model="ziarat">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Transport</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="transport_pp" x-model="transport">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Other Expense</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="other_expense_pp" x-model="other">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Agent Profit</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="agent_profit_pp" x-model="agent">
+                                </label>
+                            </div>
+                        </section>
+
+                        {{-- Section: Enter received amount --}}
+                        <section class="sales-report-entry__section">
+                            <header class="sales-report-entry__head">
+                                <h4 class="sales-report-entry__title">3. Payment</h4>
+                            </header>
+                            <div class="sales-report-entry__grid sales-report-entry__grid--4">
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Received</span>
+                                    <input type="number" step="0.01" class="import-ticket__input" wire:model="received" x-model="received">
+                                    @error('received') <span class="import-ticket__error">{{ $message }}</span> @enderror
+                                </label>
+                            </div>
+                        </section>
+
+                        {{-- Section: Same formulas as Excel — auto filled --}}
+                        <section class="sales-report-entry__section sales-report-entry__section--summary">
+                            <header class="sales-report-entry__head">
+                                <h4 class="sales-report-entry__title">4. Calculated summary</h4>
+                            </header>
+                            <div class="sales-report-entry__grid sales-report-entry__grid--4">
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Cost / Person</span>
+                                    <input type="text" class="import-ticket__input sales-report-entry__readonly" :value="money(cost())" readonly tabindex="-1">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Total Amount</span>
+                                    <input type="text" class="import-ticket__input sales-report-entry__readonly" :value="money(total())" readonly tabindex="-1">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Remaining</span>
+                                    <input type="text" class="import-ticket__input sales-report-entry__readonly" :value="money(remaining())" readonly tabindex="-1">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Profit</span>
+                                    <input type="text" class="import-ticket__input sales-report-entry__readonly" :value="money(profit())" readonly tabindex="-1">
+                                </label>
+                                <label class="import-ticket__field">
+                                    <span class="import-ticket__label">Loss</span>
+                                    <input type="text" class="import-ticket__input sales-report-entry__readonly" :value="money(loss())" readonly tabindex="-1">
+                                </label>
+                            </div>
+                        </section>
+
+                        <div class="sales-report-entry__footer">
+                            <button type="submit" class="hero-btn hero-btn--primary" wire:loading.attr="disabled" wire:target="saveEntry">
+                                <span wire:loading.remove wire:target="saveEntry">Save entry</span>
+                                <span wire:loading wire:target="saveEntry">Saving...</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- Excel import --}}
+                <div
+                    class="sales-report__import-panel"
+                    x-show="panel === 'import'"
+                    x-cloak
                     style="display: none;"
                 >
                     <form wire:submit.prevent="requestImport" class="import-ticket__upload">
@@ -282,7 +435,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ auth()->user()->isAdmin() ? 29 : 28 }}">No umrah sales for this month yet. Import the Umrah Ledger Sales Report above.</td>
+                                <td colspan="{{ auth()->user()->isAdmin() ? 29 : 28 }}">No umrah sales for this month yet. Add an entry or import Excel above.</td>
                             </tr>
                         @endforelse
                     </tbody>

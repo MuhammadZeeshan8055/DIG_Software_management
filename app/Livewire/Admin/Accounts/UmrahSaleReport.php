@@ -30,9 +30,41 @@ class UmrahSaleReport extends Component
 
     public string $replaceConfirmMessage = '';
 
+    /** Manual entry form (same columns as Excel) */
+    public string $sale_date = '';
+
+    public string $booking_id = '';
+
+    public string $passenger_name = '';
+
+    public string $passport_no = '';
+
+    public string $total_pax = '1';
+
+    public string $airline = '';
+
+    public string $air_ticket_pp = '0';
+
+    public string $visa_cost_pp = '0';
+
+    public string $makkah_hotel_pp = '0';
+
+    public string $madinah_hotel_pp = '0';
+
+    public string $ziarat_pp = '0';
+
+    public string $transport_pp = '0';
+
+    public string $other_expense_pp = '0';
+
+    public string $agent_profit_pp = '0';
+
+    public string $received = '0';
+
     public function mount(): void
     {
         $this->report_month = now()->format('Y-m');
+        $this->sale_date = now()->toDateString();
     }
 
     public function updatedExcelFile(): void
@@ -126,6 +158,164 @@ class UmrahSaleReport extends Component
         }
 
         $this->saveRows($rows, true);
+    }
+
+    /**
+     * Save one row from the form.
+     * Same formulas as Umrah Ledger Excel:
+     * Cost/Person = sum of per-person costs
+     * Line totals = per person × pax
+     * Total Amount = sum of line totals
+     * Remaining = Total Amount − Received
+     * Profit = max(Received − costs without agent profit, 0)
+     * Loss   = max(costs without agent profit − Received, 0)
+     */
+    public function saveEntry(): void
+    {
+        $this->guardAccess();
+        $this->clearMessages();
+
+        $this->validate([
+            'sale_date' => ['required', 'date'],
+            'booking_id' => ['nullable', 'string', 'max:80'],
+            'passenger_name' => ['required', 'string', 'max:191'],
+            'passport_no' => ['nullable', 'string', 'max:80'],
+            'total_pax' => ['required', 'integer', 'min:1'],
+            'airline' => ['nullable', 'string', 'max:120'],
+            'air_ticket_pp' => ['nullable', 'numeric'],
+            'visa_cost_pp' => ['nullable', 'numeric'],
+            'makkah_hotel_pp' => ['nullable', 'numeric'],
+            'madinah_hotel_pp' => ['nullable', 'numeric'],
+            'ziarat_pp' => ['nullable', 'numeric'],
+            'transport_pp' => ['nullable', 'numeric'],
+            'other_expense_pp' => ['nullable', 'numeric'],
+            'agent_profit_pp' => ['nullable', 'numeric'],
+            'received' => ['required', 'numeric'],
+        ]);
+
+        $row = $this->buildRowFromForm();
+        $month = substr($row['sale_date'], 0, 7);
+
+        UmrahSaleEntry::create(array_merge($row, [
+            'report_month' => $month,
+            'original_filename' => 'manual-entry',
+            'user_id' => auth()->id(),
+        ]));
+
+        $this->report_month = $month;
+        $this->resetEntryForm();
+        $this->successMessage = 'Umrah sale entry saved.';
+    }
+
+    /** @return array<string, mixed> */
+    private function buildRowFromForm(): array
+    {
+        $pax = max(1, (int) $this->total_pax);
+
+        $air = $this->money($this->air_ticket_pp);
+        $visa = $this->money($this->visa_cost_pp);
+        $makkah = $this->money($this->makkah_hotel_pp);
+        $madinah = $this->money($this->madinah_hotel_pp);
+        $ziarat = $this->money($this->ziarat_pp);
+        $transport = $this->money($this->transport_pp);
+        $other = $this->money($this->other_expense_pp);
+        $agent = $this->money($this->agent_profit_pp);
+        $received = $this->money($this->received);
+
+        // Excel: Cost Per Person = SUM(Air, Visa…Agent Profit)
+        $payable = round($air + $visa + $makkah + $madinah + $ziarat + $transport + $other + $agent, 2);
+
+        // Excel: each TOTAL = per person × Total Pax
+        $airTotal = round($air * $pax, 2);
+        $visaTotal = round($visa * $pax, 2);
+        $makkahTotal = round($makkah * $pax, 2);
+        $madinahTotal = round($madinah * $pax, 2);
+        $ziaratTotal = round($ziarat * $pax, 2);
+        $transportTotal = round($transport * $pax, 2);
+        $otherTotal = round($other * $pax, 2);
+        $agentTotal = round($agent * $pax, 2);
+
+        // Excel: Total Amount = SUM of all line totals
+        $totalAmount = round(
+            $airTotal + $visaTotal + $makkahTotal + $madinahTotal + $ziaratTotal + $transportTotal + $otherTotal + $agentTotal,
+            2
+        );
+
+        // Excel: Remaining = Total Amount − Received
+        $remaining = round($totalAmount - $received, 2);
+
+        // Excel: costs without agent profit = SUM(Air…Other totals)
+        $costWithoutAgent = round($totalAmount - $agentTotal, 2);
+
+        // Excel: Profit = MAX(Received − costWithoutAgent, 0)
+        // Excel: Loss   = MAX(costWithoutAgent − Received, 0)
+        $profit = round(max($received - $costWithoutAgent, 0), 2);
+        $loss = round(max($costWithoutAgent - $received, 0), 2);
+
+        return [
+            'sale_date' => $this->sale_date,
+            'booking_id' => $this->blankToNull($this->booking_id),
+            'passenger_name' => trim($this->passenger_name),
+            'passport_no' => $this->blankToNull($this->passport_no),
+            'airline' => $this->blankToNull($this->airline),
+            'total_pax' => $pax,
+            'air_ticket_pp' => $air,
+            'visa_cost_pp' => $visa,
+            'makkah_hotel_pp' => $makkah,
+            'madinah_hotel_pp' => $madinah,
+            'ziarat_pp' => $ziarat,
+            'transport_pp' => $transport,
+            'other_expense_pp' => $other,
+            'agent_profit_pp' => $agent,
+            'payable' => $payable,
+            'total_amount' => $totalAmount,
+            'received' => $received,
+            'remaining_amount' => $remaining,
+            'profit' => $profit,
+            'loss' => $loss,
+            'air_ticket_total' => $airTotal,
+            'visa_total' => $visaTotal,
+            'makkah_hotel_total' => $makkahTotal,
+            'madinah_hotel_total' => $madinahTotal,
+            'ziarat_total' => $ziaratTotal,
+            'transport_total' => $transportTotal,
+            'other_expense_total' => $otherTotal,
+            'agent_profit_total' => $agentTotal,
+        ];
+    }
+
+    private function resetEntryForm(): void
+    {
+        $this->sale_date = now()->toDateString();
+        $this->booking_id = '';
+        $this->passenger_name = '';
+        $this->passport_no = '';
+        $this->total_pax = '1';
+        $this->airline = '';
+        $this->air_ticket_pp = '0';
+        $this->visa_cost_pp = '0';
+        $this->makkah_hotel_pp = '0';
+        $this->madinah_hotel_pp = '0';
+        $this->ziarat_pp = '0';
+        $this->transport_pp = '0';
+        $this->other_expense_pp = '0';
+        $this->agent_profit_pp = '0';
+        $this->received = '0';
+        $this->resetValidation();
+    }
+
+    private function money(string $value): float
+    {
+        $clean = preg_replace('/[^\d.\-]/', '', str_replace(',', '', $value)) ?: '0';
+
+        return round((float) $clean, 2);
+    }
+
+    private function blankToNull(string $value): ?string
+    {
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
     }
 
     public function deleteEntry(int $id): void

@@ -29,6 +29,21 @@ class SalesReport extends Component
 
     public string $replaceConfirmMessage = '';
 
+    /** Manual entry form (same columns as Excel) */
+    public string $sale_date = '';
+
+    public string $passenger_name = '';
+
+    public string $sector = '';
+
+    public string $airline = '';
+
+    public string $payable = '';
+
+    public string $received = '';
+
+    public string $via = '';
+
     // File types we allow for upload
     private const ALLOWED_EXTENSIONS = ['xlsx', 'xls', 'csv', 'html', 'htm'];
 
@@ -36,6 +51,7 @@ class SalesReport extends Component
     {
         // Default to the current month, example: 2026-11
         $this->report_month = now()->format('Y-m');
+        $this->sale_date = now()->toDateString();
     }
 
     public function updatedExcelFile(): void
@@ -149,6 +165,67 @@ class SalesReport extends Component
         $this->showReplaceConfirm = false;
         $this->replaceConfirmMessage = '';
         $this->runImport(true);
+    }
+
+    /** Save one row from the form. Profit = Received − Payable (same as Excel). */
+    public function saveEntry(): void
+    {
+        abort_unless(auth()->user()->canView('accounts', 'reports'), 403);
+
+        $this->successMessage = null;
+        $this->errorMessage = null;
+
+        $this->validate([
+            'sale_date' => ['required', 'date'],
+            'passenger_name' => ['required', 'string', 'max:191'],
+            'sector' => ['nullable', 'string', 'max:191'],
+            'airline' => ['nullable', 'string', 'max:120'],
+            'payable' => ['required', 'numeric'],
+            'received' => ['required', 'numeric'],
+            'via' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $payable = round((float) $this->payable, 2);
+        $received = round((float) $this->received, 2);
+        $profit = round($received - $payable, 2);
+        $month = substr($this->sale_date, 0, 7);
+
+        SaleEntry::create([
+            'sale_date' => $this->sale_date,
+            'passenger_name' => trim($this->passenger_name),
+            'sector' => $this->blankToNull($this->sector),
+            'airline' => $this->blankToNull($this->airline),
+            'payable' => $payable,
+            'received' => $received,
+            'via' => $this->blankToNull($this->via),
+            'profit' => $profit,
+            'report_month' => $month,
+            'original_filename' => 'manual-entry',
+            'user_id' => auth()->id(),
+        ]);
+
+        $this->report_month = $month;
+        $this->resetEntryForm();
+        $this->successMessage = 'Sale entry saved.';
+    }
+
+    private function resetEntryForm(): void
+    {
+        $this->sale_date = now()->toDateString();
+        $this->passenger_name = '';
+        $this->sector = '';
+        $this->airline = '';
+        $this->payable = '';
+        $this->received = '';
+        $this->via = '';
+        $this->resetValidation();
+    }
+
+    private function blankToNull(string $value): ?string
+    {
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
     }
 
     /**
