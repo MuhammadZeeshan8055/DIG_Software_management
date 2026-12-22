@@ -59,7 +59,7 @@ class TicketPdfParser
         $fields['passenger_name'] = $passengerTickets['passenger_name'];
         $fields['ticket_number'] = $passengerTickets['ticket_number'];
 
-        if ($fields['frequent_flyer'] === '-') {
+        if ($fields['frequent_flyer'] === '-' || preg_match('/^[\s\-]+$/', $fields['frequent_flyer'])) {
             $fields['frequent_flyer'] = '';
         }
 
@@ -240,32 +240,29 @@ class TicketPdfParser
             return [];
         }
 
-        // Each passenger + their segment rows
-        // Example: Mr ALEENA IJAZ ISB - JED 11D None None JED - ISB 11A None None
-        if (! preg_match_all(
-            '/((?:Mr|Mrs|Ms|Miss|Mstr|Master|Infant)\.?\s+[A-Z][A-Za-z .\'\-]*)((?:\s+[A-Z]{3}\s*-\s*[A-Z]{3}\s+\S+\s+\S+\s+\S+)+)/',
+        // Each passenger + their segment rows.
+        // Older tickets: Mr ALEENA IJAZ ISB - JED 11D None None JED - ISB 11A None None
+        // Newer tickets: Mr QAISAR IQBAL SKT - SHJ None Seasonal Fruit Salad 20.0 KG
+        $chunks = preg_split(
+            '/(?=(?:Mr|Mrs|Ms|Miss|Mstr|Master|Infant)\.?\s)/i',
             $body,
-            $matches,
-            PREG_SET_ORDER
-        )) {
-            return [];
-        }
+            -1,
+            PREG_SPLIT_NO_EMPTY
+        ) ?: [];
 
-        foreach ($matches as $match) {
-            $passenger = trim(preg_replace('/\s+/', ' ', $match[1]));
-            $segBlock = $match[2];
-            $segments = [];
+        foreach ($chunks as $chunk) {
+            $chunk = trim($chunk);
 
-            if (preg_match_all('/([A-Z]{3})\s*-\s*([A-Z]{3})\s+(\S+)\s+(\S+)\s+(\S+)/', $segBlock, $segs, PREG_SET_ORDER)) {
-                foreach ($segs as $seg) {
-                    $segments[] = [
-                        'segment' => $seg[1].' - '.$seg[2],
-                        'seat' => $seg[3],
-                        'meal' => $seg[4],
-                        'baggage' => $seg[5],
-                    ];
-                }
+            if (! preg_match(
+                '/^((?:Mr|Mrs|Ms|Miss|Mstr|Master|Infant)\.?\s+[A-Za-z][A-Za-z.\']*(?:\s+(?![A-Z]{3}\s*-)[A-Za-z][A-Za-z.\']*)*)\s+(.*)$/i',
+                $chunk,
+                $parts
+            )) {
+                continue;
             }
+
+            $passenger = trim(preg_replace('/\s+/', ' ', $parts[1]));
+            $segments = $this->parseExtraSegments($parts[2]);
 
             if ($passenger !== '' && $segments !== []) {
                 $extras[] = [
@@ -276,6 +273,37 @@ class TicketPdfParser
         }
 
         return $extras;
+    }
+
+    /**
+     * Parse seat / meal / baggage rows for one passenger.
+     * Meal names can be several words, and baggage can be "20.0 KG".
+     *
+     * @return array<int, array<string, string>>
+     */
+    private function parseExtraSegments(string $segBlock): array
+    {
+        $segments = [];
+
+        if (! preg_match_all(
+            '/([A-Z]{3})\s*-\s*([A-Z]{3})\s+(\S+)\s+(.+?)\s+(None|\d+(?:\.\d+)?(?:\s*[A-Za-z]{1,8})?)(?=\s+[A-Z]{3}\s*-|\s*$)/i',
+            $segBlock,
+            $segs,
+            PREG_SET_ORDER
+        )) {
+            return [];
+        }
+
+        foreach ($segs as $seg) {
+            $segments[] = [
+                'segment' => strtoupper($seg[1]).' - '.strtoupper($seg[2]),
+                'seat' => trim($seg[3]),
+                'meal' => trim(preg_replace('/\s+/', ' ', $seg[4])),
+                'baggage' => trim(preg_replace('/\s+/', ' ', $seg[5])),
+            ];
+        }
+
+        return $segments;
     }
 
     /**
@@ -294,13 +322,13 @@ class TicketPdfParser
         // - Baggage line is optional (some PDFs skip it)
         // - Flight number can be EK-828, EK 828, EK828, or 9P-794 (digit airline codes)
         // - Airline may say "Emirates Operated by Flydubai"
-        // - Terminal may be "Terminal - NA" or "Terminal A" (dash optional)
+        // - Terminal may be "Terminal - NA", "Terminal A", or just "Terminal" with no value
         // - "Terminal" spelling can vary (OCR), so we match case-insensitive (/i)
         $pattern = '/(?<flight_number>[A-Z0-9]{2}\s*-?\s*\d{1,4})\s+(?<airline>[A-Za-z][A-Za-z0-9 &\-\/]*?(?:\s+Operated by\s+[A-Za-z][A-Za-z0-9 &\-\/]*?)?)\s+'
             .'(?<departure_time>\d{1,2}:\d{2})\s*\(\s*(?<departure_date>[^)]+?)\s*\)\s+'
-            .'(?<departure_location>[^(]+?\([A-Z]{3}\))\s*Terminal\s*-?\s*(?<departure_terminal>\S+)\s+'
+            .'(?<departure_location>[^(]+?\([A-Z]{3}\))\s*'.$this->terminalPattern('departure_terminal').'\s+'
             .'(?<arrival_time>\d{1,2}:\d{2})\s*\(\s*(?<arrival_date>[^)]+?)\s*\)\s+'
-            .'(?<arrival_location>[^(]+?\([A-Z]{3}\))\s*Terminal\s*-?\s*(?<arrival_terminal>\S+)\s+'
+            .'(?<arrival_location>[^(]+?\([A-Z]{3}\))\s*'.$this->terminalPattern('arrival_terminal').'\s+'
             .'(?:Status\s*:\s*(?<status>\w+)\s*)?'
             .'Class\s*:\s*(?<class>.+?)'
             .'(?:\s+Baggage\s*:\s*(?<baggage>.+?))?'
@@ -317,6 +345,22 @@ class TicketPdfParser
         }
 
         return $segments;
+    }
+
+    /**
+     * Match a terminal label with an optional code.
+     *
+     * Accepts:
+     * - Terminal - NA
+     * - Terminal A
+     * - Terminal          (blank, common on some Air Arabia PDFs)
+     * - Terminal -        (dash with no code)
+     *
+     * Does not treat the next time, Status, Class, PNR, or Baggage as a terminal.
+     */
+    private function terminalPattern(string $groupName): string
+    {
+        return 'Terminal(?:\s*-?\s*(?!(?:Status|Class|PNR|Baggage)\b)(?!\d{1,2}:\d{2}\b)(?<'.$groupName.'>[A-Za-z0-9]+))?\s*-?';
     }
 
     /**

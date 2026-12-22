@@ -128,4 +128,98 @@ class TicketPdfParserTest extends TestCase
         $this->assertSame('Economy (E)', $segment['class']);
         $this->assertSame('4LF57Y', $segment['pnr']);
     }
+
+    public function test_parses_air_arabia_ticket_with_blank_terminals_and_multi_word_meals(): void
+    {
+        $text = 'FLIGHT INFORMATION PASSENGER & TICKET DETAILS EXTRAS Notice: '
+            .'C06180-DIG TRAVEL AND TOURS PVT LTD RWP +923425083003 Itinerary Receipt '
+            .'Below are the details of your electronic ticket. Note: All timing are local '
+            .'Booking Reference: CLI_22494- 2993732 Agency PNR: 6XVCP4 '
+            .'Refund and Cancellation policies are Governed by the respective Fare Rules applicable1. '
+            .'G9-553 Air Arabia 18:10 ( 06 Jan ) Sialkot (SKT) Terminal '
+            .'20:40 ( 06 Jan ) Sharjah (SHJ) Terminal - NA '
+            .'Status : Confirm Class : Economy (E) PNR : 6XVCP4 '
+            .'G9-321 Air Arabia 09:10 ( 07 Jan ) Sharjah (SHJ) Terminal - NA '
+            .'13:20 ( 07 Jan ) Istanbul (IST) Terminal '
+            .'Status : Confirm Class : Economy (E) PNR : 6XVCP4 '
+            .'TRAVELLER NAME Mr QAISAR IQBAL (ADT) Mr HASSAN RAZA (ADT) Mr MAZHAR HUSSAIN (ADT) '
+            .'FREQUENT FLYER - - - TICKET NO. 5142391339236 5142391339237 5142391339238 '
+            .'PASSENGER SEGMENTS SEAT MEAL BAGGAGE '
+            .'Mr QAISAR IQBAL SKT - SHJ None Seasonal Fruit Salad 20.0 KG '
+            .'SHJ - IST None Halloumi Cheese Sandwich 20.0 KG '
+            .'Mr HASSAN RAZA SKT - SHJ None Seasonal Fruit Salad 20.0 KG '
+            .'SHJ - IST None Halloumi Cheese Sandwich 20.0 KG '
+            .'Mr MAZHAR HUSSAIN SKT - SHJ None Seasonal Fruit Salad 20.0 KG '
+            .'SHJ - IST None Halloumi Cheese Sandwich 20.0 KG';
+
+        $parsed = $this->parser->parse($text);
+
+        $this->assertSame('C06180-DIG TRAVEL AND TOURS PVT LTD RWP', $parsed['fields']['agency_name']);
+        $this->assertSame('CLI_22494-2993732', $parsed['fields']['booking_reference']);
+        $this->assertSame('6XVCP4', $parsed['fields']['agency_pnr']);
+        $this->assertSame(
+            'Mr QAISAR IQBAL (ADT) / Mr HASSAN RAZA (ADT) / Mr MAZHAR HUSSAIN (ADT)',
+            $parsed['fields']['passenger_name']
+        );
+        $this->assertSame(
+            '5142391339236 / 5142391339237 / 5142391339238',
+            $parsed['fields']['ticket_number']
+        );
+        $this->assertSame('', $parsed['fields']['frequent_flyer']);
+
+        $this->assertCount(2, $parsed['flight_segments']);
+
+        $first = $parsed['flight_segments'][0];
+        $this->assertSame('G9-553', $first['flight_number']);
+        $this->assertSame('Air Arabia', $first['airline']);
+        $this->assertSame('18:10', $first['departure_time']);
+        $this->assertSame('06 Jan', $first['departure_date']);
+        $this->assertSame('Sialkot (SKT)', $first['departure_location']);
+        $this->assertSame('', $first['departure_terminal']);
+        $this->assertSame('20:40', $first['arrival_time']);
+        $this->assertSame('Sharjah (SHJ)', $first['arrival_location']);
+        $this->assertSame('NA', $first['arrival_terminal']);
+        $this->assertSame('Confirm', $first['status']);
+        $this->assertSame('Economy (E)', $first['class']);
+        $this->assertSame('6XVCP4', $first['pnr']);
+
+        $second = $parsed['flight_segments'][1];
+        $this->assertSame('G9-321', $second['flight_number']);
+        $this->assertSame('Sharjah (SHJ)', $second['departure_location']);
+        $this->assertSame('NA', $second['departure_terminal']);
+        $this->assertSame('Istanbul (IST)', $second['arrival_location']);
+        $this->assertSame('', $second['arrival_terminal']);
+        $this->assertSame('09:10', $second['departure_time']);
+        $this->assertSame('13:20', $second['arrival_time']);
+
+        $this->assertCount(3, $parsed['passenger_extras']);
+        $this->assertSame('Mr QAISAR IQBAL', $parsed['passenger_extras'][0]['passenger']);
+        $this->assertCount(2, $parsed['passenger_extras'][0]['segments']);
+        $this->assertSame('SKT - SHJ', $parsed['passenger_extras'][0]['segments'][0]['segment']);
+        $this->assertSame('None', $parsed['passenger_extras'][0]['segments'][0]['seat']);
+        $this->assertSame('Seasonal Fruit Salad', $parsed['passenger_extras'][0]['segments'][0]['meal']);
+        $this->assertSame('20.0 KG', $parsed['passenger_extras'][0]['segments'][0]['baggage']);
+        $this->assertSame('SHJ - IST', $parsed['passenger_extras'][0]['segments'][1]['segment']);
+        $this->assertSame('Halloumi Cheese Sandwich', $parsed['passenger_extras'][0]['segments'][1]['meal']);
+        $this->assertSame('20.0 KG', $parsed['passenger_extras'][0]['segments'][1]['baggage']);
+        $this->assertSame('Mr MAZHAR HUSSAIN', $parsed['passenger_extras'][2]['passenger']);
+    }
+
+    public function test_parses_legacy_single_word_extras_rows(): void
+    {
+        $text = 'PASSENGER SEGMENTS SEAT MEAL BAGGAGE '
+            .'Mr ALEENA IJAZ ISB - JED 11D None None JED - ISB 11A None None';
+
+        $extras = $this->parser->parseExtras($text);
+
+        $this->assertCount(1, $extras);
+        $this->assertSame('Mr ALEENA IJAZ', $extras[0]['passenger']);
+        $this->assertCount(2, $extras[0]['segments']);
+        $this->assertSame('ISB - JED', $extras[0]['segments'][0]['segment']);
+        $this->assertSame('11D', $extras[0]['segments'][0]['seat']);
+        $this->assertSame('None', $extras[0]['segments'][0]['meal']);
+        $this->assertSame('None', $extras[0]['segments'][0]['baggage']);
+        $this->assertSame('JED - ISB', $extras[0]['segments'][1]['segment']);
+        $this->assertSame('11A', $extras[0]['segments'][1]['seat']);
+    }
 }
