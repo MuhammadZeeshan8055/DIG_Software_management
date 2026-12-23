@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ConfirmsDeletion;
 use App\Models\SaleEntry;
 use App\Services\SaleSheetImporter;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -14,6 +15,15 @@ class SalesReport extends Component
 {
     use ConfirmsDeletion;
     use WithFileUploads;
+
+    #[Locked]
+    public bool $entryOnly = false;
+
+    #[Locked]
+    public string $accessModule = 'accounts';
+
+    #[Locked]
+    public string $accessFeature = 'reports';
 
     public $excelFile;
 
@@ -44,14 +54,36 @@ class SalesReport extends Component
 
     public string $via = '';
 
+    public ?int $editingId = null;
+
     // File types we allow for upload
     private const ALLOWED_EXTENSIONS = ['xlsx', 'xls', 'csv', 'html', 'htm'];
 
-    public function mount(): void
+    public function mount(bool $entryOnly = false, string $accessModule = 'accounts', string $accessFeature = 'reports'): void
     {
-        // Default to the current month, example: 2026-11
+        $this->entryOnly = $entryOnly;
+        $this->accessModule = $accessModule;
+        $this->accessFeature = $accessFeature;
         $this->report_month = now()->format('Y-m');
         $this->sale_date = now()->toDateString();
+    }
+
+    private function canAccess(): bool
+    {
+        return auth()->user()->canView($this->accessModule, $this->accessFeature);
+    }
+
+    private function canChange(?SaleEntry $entry): bool
+    {
+        if (! $entry || ! $this->canAccess()) {
+            return false;
+        }
+
+        if (auth()->user()->isAdmin()) {
+            return true;
+        }
+
+        return (int) $entry->user_id === (int) auth()->id();
     }
 
     public function updatedExcelFile(): void
@@ -95,7 +127,7 @@ class SalesReport extends Component
      */
     public function requestImport(): void
     {
-        abort_unless(auth()->user()->canView('accounts', 'reports'), 403);
+        abort_unless(! $this->entryOnly && $this->canAccess(), 403);
 
         $this->successMessage = null;
         $this->errorMessage = null;
@@ -170,7 +202,7 @@ class SalesReport extends Component
     /** Save one row from the form. Profit = Received − Payable (same as Excel). */
     public function saveEntry(): void
     {
-        abort_unless(auth()->user()->canView('accounts', 'reports'), 403);
+        abort_unless($this->canAccess(), 403);
 
         $this->successMessage = null;
         $this->errorMessage = null;
@@ -190,7 +222,7 @@ class SalesReport extends Component
         $profit = round($received - $payable, 2);
         $month = substr($this->sale_date, 0, 7);
 
-        SaleEntry::create([
+        $data = [
             'sale_date' => $this->sale_date,
             'passenger_name' => trim($this->passenger_name),
             'sector' => $this->blankToNull($this->sector),
@@ -200,17 +232,51 @@ class SalesReport extends Component
             'via' => $this->blankToNull($this->via),
             'profit' => $profit,
             'report_month' => $month,
-            'original_filename' => 'manual-entry',
-            'user_id' => auth()->id(),
-        ]);
+        ];
+
+        if ($this->editingId) {
+            $entry = SaleEntry::find($this->editingId);
+            abort_unless($this->canChange($entry), 403);
+            $entry->update($data);
+            $this->successMessage = 'Sale entry updated.';
+        } else {
+            SaleEntry::create($data + [
+                'original_filename' => 'manual-entry',
+                'user_id' => auth()->id(),
+            ]);
+            $this->successMessage = 'Sale entry saved.';
+        }
 
         $this->report_month = $month;
         $this->resetEntryForm();
-        $this->successMessage = 'Sale entry saved.';
+    }
+
+    public function startEdit(int $id): void
+    {
+        $entry = SaleEntry::find($id);
+        abort_unless($this->canChange($entry), 403);
+
+        $this->editingId = $entry->id;
+        $this->sale_date = optional($entry->sale_date)->toDateString() ?: now()->toDateString();
+        $this->passenger_name = (string) $entry->passenger_name;
+        $this->sector = (string) ($entry->sector ?? '');
+        $this->airline = (string) ($entry->airline ?? '');
+        $this->payable = (string) $entry->payable;
+        $this->received = (string) $entry->received;
+        $this->via = (string) ($entry->via ?? '');
+        $this->successMessage = null;
+        $this->errorMessage = null;
+        $this->resetValidation();
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->resetEntryForm();
     }
 
     private function resetEntryForm(): void
     {
+        $this->editingId = null;
         $this->sale_date = now()->toDateString();
         $this->passenger_name = '';
         $this->sector = '';
@@ -278,7 +344,7 @@ class SalesReport extends Component
      */
     protected function runImport(bool $replace = false): void
     {
-        abort_unless(auth()->user()->canView('accounts', 'reports'), 403);
+        abort_unless(! $this->entryOnly && $this->canAccess(), 403);
 
         $this->successMessage = null;
         $this->errorMessage = null;
@@ -430,9 +496,12 @@ class SalesReport extends Component
 
     public function deleteEntry(int $id): void
     {
-        abort_unless(auth()->user()->isAdmin(), 403);
-
         $entry = SaleEntry::find($id);
+        abort_unless($this->canChange($entry), 403);
+
+        if ($this->editingId === $id) {
+            $this->resetEntryForm();
+        }
 
         if ($entry && $entry->delete()) {
             $this->successMessage = 'Deleted successfully.';
@@ -441,7 +510,7 @@ class SalesReport extends Component
 
     public function render()
     {
-        if (! auth()->user()->canView('accounts', 'reports')) {
+        if (! $this->canAccess()) {
             return view('livewire.admin.accounts.sales-report', [
                 'denied' => true,
                 'entries' => collect(),
@@ -461,13 +530,15 @@ class SalesReport extends Component
             $month = now()->format('Y-m');
         }
 
+        $entries = SaleEntry::query()->forMonth($month);
+
+        if ($this->entryOnly) {
+            $entries->where('user_id', auth()->id());
+        }
+
         return view('livewire.admin.accounts.sales-report', [
             'denied' => false,
-            'entries' => SaleEntry::query()
-                ->forMonth($month)
-                ->orderBy('sale_date')
-                ->orderBy('id')
-                ->get(),
+            'entries' => $entries->orderBy('sale_date')->orderBy('id')->get(),
             'totals' => SaleEntry::totalsForMonth($month),
             'currency' => config('payment_status.currency', 'PKR'),
         ]);

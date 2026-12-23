@@ -31,8 +31,15 @@
             <div class="data-panel__head sales-report__head">
                 <div>
                     <h3 class="data-panel__title">Sales Report</h3>
-                    <p class="import-ticket__hint">Add a sale by form or import Excel. Profit = Received − Payable.</p>
+                    <p class="import-ticket__hint">
+                        @if ($entryOnly)
+                            Add a sale. Profit = Received − Payable.
+                        @else
+                            Add a sale by form or import Excel. Profit = Received − Payable.
+                        @endif
+                    </p>
                 </div>
+                @unless ($entryOnly)
                 <div class="sales-report__toggles">
                     <button
                         type="button"
@@ -47,6 +54,7 @@
                         @click="panel = panel === 'import' ? null : 'import'"
                     >Import Excel</button>
                 </div>
+                @endunless
             </div>
 
             <div class="import-ticket__body sales-report__body">
@@ -64,13 +72,16 @@
                 {{-- Manual entry form --}}
                 <div
                     class="sales-report__import-panel"
-                    x-show="panel === 'form'"
-                    x-cloak
-                    style="display: none;"
+                    @unless ($entryOnly)
+                        x-show="panel === 'form' || $wire.editingId"
+                        x-cloak
+                        style="display: none;"
+                    @endunless
                 >
                     <form
                         wire:submit.prevent="saveEntry"
                         class="sales-report-entry"
+                        wire:key="sale-form-{{ $editingId ?? 'new' }}"
                         x-data="{
                             n(v) { return parseFloat(String(v ?? '0').replace(/,/g, '')) || 0; },
                             payable: @js($payable),
@@ -134,13 +145,17 @@
 
                         <div class="sales-report-entry__footer">
                             <button type="submit" class="hero-btn hero-btn--primary" wire:loading.attr="disabled" wire:target="saveEntry">
-                                <span wire:loading.remove wire:target="saveEntry">Save entry</span>
+                                <span wire:loading.remove wire:target="saveEntry">{{ $editingId ? 'Update entry' : 'Save entry' }}</span>
                                 <span wire:loading wire:target="saveEntry">Saving...</span>
                             </button>
+                            @if ($editingId)
+                                <button type="button" class="hero-btn hero-btn--secondary" wire:click="cancelEdit">Cancel</button>
+                            @endif
                         </div>
                     </form>
                 </div>
 
+                @unless ($entryOnly)
                 {{-- Excel import --}}
                 <div
                     class="sales-report__import-panel"
@@ -229,9 +244,11 @@
                         </div>
                     </form>
                 </div>
+                @endunless
             </div>
         </div>
 
+        @unless ($entryOnly)
         {{-- Summary cards — Payable, Received, Profit (Received − Payable) --}}
         <div class="stat-grid sales-report__stats" style="margin-bottom: 16px;">
             <article class="stat-card stat-card--amber" style="--stat-i: 0">
@@ -250,11 +267,12 @@
                 <p class="stat-card__hint">Received − Payable</p>
             </article>
         </div>
+        @endunless
 
         {{-- Entries table --}}
         <div class="data-panel">
             <div class="data-panel__head">
-                <h3 class="data-panel__title">Sales entries</h3>
+                <h3 class="data-panel__title">{{ $entryOnly ? 'My sales entries' : 'Sales entries' }}</h3>
                 <span class="add-account__count">{{ $entries->count() }} shown</span>
             </div>
 
@@ -270,18 +288,17 @@
                             <th>Received</th>
                             <th>Via</th>
                             <th>Profit</th>
-                            @if (auth()->user()->isAdmin())
-                                <th>Actions</th>
-                            @endif
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($entries as $entry)
                             @php
-                                // Profit for this row = received - payable
                                 $rowProfit = round((float) $entry->received - (float) $entry->payable, 2);
+                                $canChange = auth()->user()->isAdmin() || (int) $entry->user_id === (int) auth()->id();
+                                $deleteEvent = $entryOnly ? 'confirm-delete-ticketing-sales' : 'confirm-delete-sales';
                             @endphp
-                            <tr wire:key="sale-entry-{{ $entry->id }}">
+                            <tr wire:key="sale-entry-{{ $entryOnly ? 'mine' : 'all' }}-{{ $entry->id }}">
                                 <td>{{ optional($entry->sale_date)->format('d-M-y') }}</td>
                                 <td>{{ $entry->passenger_name }}</td>
                                 <td>{{ $entry->sector ? $entry->sector : '—' }}</td>
@@ -290,23 +307,35 @@
                                 <td>{{ number_format((float) $entry->received, 2) }}</td>
                                 <td>{{ $entry->via ? $entry->via : '—' }}</td>
                                 <td>{{ number_format($rowProfit, 2) }}</td>
-                                @if (auth()->user()->isAdmin())
-                                    <td class="manage-users-actions">
+                                <td class="manage-users-actions">
+                                    @if ($canChange)
+                                        <button
+                                            type="button"
+                                            class="payment-actions__btn"
+                                            wire:click="startEdit({{ $entry->id }})"
+                                            @click="panel = 'form'"
+                                        >Edit</button>
                                         <button
                                             type="button"
                                             class="payment-actions__btn payment-actions__btn--danger"
-                                            @click="$dispatch('confirm-delete-sales', {
+                                            @click="$dispatch('{{ $deleteEvent }}', {
                                                 id: {{ $entry->id }},
                                                 title: 'Delete sale entry?',
                                                 message: 'This sales row will be permanently removed from the report.'
                                             })"
                                         >Delete</button>
-                                    </td>
-                                @endif
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ auth()->user()->isAdmin() ? 9 : 8 }}">No sales for this month yet. Add an entry or import Excel above.</td>
+                                <td colspan="9">
+                                    @if ($entryOnly)
+                                        No sales for this month yet. Add an entry above.
+                                    @else
+                                        No sales for this month yet. Add an entry or import Excel above.
+                                    @endif
+                                </td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -314,7 +343,7 @@
             </div>
         </div>
 
-        <x-confirm-delete-modal event="confirm-delete-sales" />
+        <x-confirm-delete-modal event="{{ $entryOnly ? 'confirm-delete-ticketing-sales' : 'confirm-delete-sales' }}" />
 
         @if ($showReplaceConfirm)
             <div

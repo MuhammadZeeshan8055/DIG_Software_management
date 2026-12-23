@@ -31,8 +31,15 @@
             <div class="data-panel__head sales-report__head">
                 <div>
                     <h3 class="data-panel__title">Umrah Sale Report</h3>
-                    <p class="import-ticket__hint">Add a sale by form or import Excel. Calculations match the Umrah Ledger formulas.</p>
+                    <p class="import-ticket__hint">
+                        @if ($entryOnly)
+                            Add a sale. Calculations match the Umrah Ledger formulas.
+                        @else
+                            Add a sale by form or import Excel. Calculations match the Umrah Ledger formulas.
+                        @endif
+                    </p>
                 </div>
+                @unless ($entryOnly)
                 <div class="sales-report__toggles">
                     <button
                         type="button"
@@ -47,6 +54,7 @@
                         @click="panel = panel === 'import' ? null : 'import'"
                     >Import Excel</button>
                 </div>
+                @endunless
             </div>
 
             <div class="import-ticket__body sales-report__body">
@@ -64,13 +72,16 @@
                 {{-- Manual entry form --}}
                 <div
                     class="sales-report__import-panel"
-                    x-show="panel === 'form'"
-                    x-cloak
-                    style="display: none;"
+                    @unless ($entryOnly)
+                        x-show="panel === 'form' || $wire.editingId"
+                        x-cloak
+                        style="display: none;"
+                    @endunless
                 >
                     <form
                         wire:submit.prevent="saveEntry"
                         class="sales-report-entry"
+                        wire:key="umrah-sale-form-{{ $editingId ?? 'new' }}"
                         x-data="{
                             n(v) { return parseFloat(String(v ?? '0').replace(/,/g, '')) || 0; },
                             pax: @js($total_pax),
@@ -217,13 +228,17 @@
 
                         <div class="sales-report-entry__footer">
                             <button type="submit" class="hero-btn hero-btn--primary" wire:loading.attr="disabled" wire:target="saveEntry">
-                                <span wire:loading.remove wire:target="saveEntry">Save entry</span>
+                                <span wire:loading.remove wire:target="saveEntry">{{ $editingId ? 'Update entry' : 'Save entry' }}</span>
                                 <span wire:loading wire:target="saveEntry">Saving...</span>
                             </button>
+                            @if ($editingId)
+                                <button type="button" class="hero-btn hero-btn--secondary" wire:click="cancelEdit">Cancel</button>
+                            @endif
                         </div>
                     </form>
                 </div>
 
+                @unless ($entryOnly)
                 {{-- Excel import --}}
                 <div
                     class="sales-report__import-panel"
@@ -319,9 +334,11 @@
                         </div>
                     </form>
                 </div>
+                @endunless
             </div>
         </div>
 
+        @unless ($entryOnly)
         <div class="stat-grid sales-report__stats sales-report__stats--4" style="margin-bottom: 16px;">
             <article class="stat-card stat-card--amber" style="--stat-i: 0">
                 <div class="stat-card__top"><p class="stat-card__label">Total Amount (PKR)</p></div>
@@ -344,10 +361,11 @@
                 <p class="stat-card__hint">From Excel</p>
             </article>
         </div>
+        @endunless
 
         <div class="data-panel">
             <div class="data-panel__head">
-                <h3 class="data-panel__title">Umrah sale entries</h3>
+                <h3 class="data-panel__title">{{ $entryOnly ? 'My umrah sale entries' : 'Umrah sale entries' }}</h3>
                 <span class="add-account__count">{{ $entries->count() }} shown</span>
             </div>
 
@@ -383,14 +401,16 @@
                             <th>Transport Tot</th>
                             <th>Other Tot</th>
                             <th>Agent Profit Tot</th>
-                            @if (auth()->user()->isAdmin())
-                                <th>Actions</th>
-                            @endif
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($entries as $entry)
-                            <tr wire:key="umrah-sale-entry-{{ $entry->id }}">
+                            @php
+                                $canChange = auth()->user()->isAdmin() || (int) $entry->user_id === (int) auth()->id();
+                                $deleteEvent = $entryOnly ? 'confirm-delete-umrah-form-sales' : 'confirm-delete-umrah-sales';
+                            @endphp
+                            <tr wire:key="umrah-sale-entry-{{ $entryOnly ? 'mine' : 'all' }}-{{ $entry->id }}">
                                 <td>{{ optional($entry->sale_date)->format('d-M-y') }}</td>
                                 <td>{{ $entry->booking_id ?: '—' }}</td>
                                 <td>{{ $entry->passenger_name }}</td>
@@ -419,23 +439,35 @@
                                 <td>{{ number_format((float) ($entry->transport_total ?? 0), 2) }}</td>
                                 <td>{{ number_format((float) ($entry->other_expense_total ?? 0), 2) }}</td>
                                 <td>{{ number_format((float) ($entry->agent_profit_total ?? 0), 2) }}</td>
-                                @if (auth()->user()->isAdmin())
-                                    <td class="manage-users-actions">
+                                <td class="manage-users-actions">
+                                    @if ($canChange)
+                                        <button
+                                            type="button"
+                                            class="payment-actions__btn"
+                                            wire:click="startEdit({{ $entry->id }})"
+                                            @click="panel = 'form'"
+                                        >Edit</button>
                                         <button
                                             type="button"
                                             class="payment-actions__btn payment-actions__btn--danger"
-                                            @click="$dispatch('confirm-delete-umrah-sales', {
+                                            @click="$dispatch('{{ $deleteEvent }}', {
                                                 id: {{ $entry->id }},
                                                 title: 'Delete umrah sale entry?',
                                                 message: 'This umrah sales row will be permanently removed from the report.'
                                             })"
                                         >Delete</button>
-                                    </td>
-                                @endif
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ auth()->user()->isAdmin() ? 29 : 28 }}">No umrah sales for this month yet. Add an entry or import Excel above.</td>
+                                <td colspan="29">
+                                    @if ($entryOnly)
+                                        No umrah sales for this month yet. Add an entry above.
+                                    @else
+                                        No umrah sales for this month yet. Add an entry or import Excel above.
+                                    @endif
+                                </td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -443,7 +475,7 @@
             </div>
         </div>
 
-        <x-confirm-delete-modal event="confirm-delete-umrah-sales" />
+        <x-confirm-delete-modal event="{{ $entryOnly ? 'confirm-delete-umrah-form-sales' : 'confirm-delete-umrah-sales' }}" />
 
         @if ($showReplaceConfirm)
             <div

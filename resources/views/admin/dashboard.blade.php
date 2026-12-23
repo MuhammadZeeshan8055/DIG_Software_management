@@ -268,6 +268,15 @@
         <livewire:admin.umrah.hotel-vouchers />
     </div>
 
+    {{-- Umrah → Sale form (no Excel) --}}
+    <div
+        class="dashboard-view dashboard-view--panel"
+        x-show="activeModule === 'hotel-vouchers' && activeOption === 'umrah-sales-report' && !viewingMyAttendance && !viewingMyAccount"
+        x-cloak
+        x-transition.opacity.duration.200ms>
+        <livewire:admin.accounts.umrah-sale-report :entry-only="true" access-module="hotel-vouchers" access-feature="umrah-sales-report" key="umrah-sales-form" />
+    </div>
+
     {{-- Import Ticket Details (Livewire — must be in page HTML on load, not inside Alpine x-if) --}}
     <div
         class="dashboard-view dashboard-view--panel"
@@ -275,6 +284,15 @@
         x-cloak
         x-transition.opacity.duration.200ms>
         <livewire:admin.ticketing.import-ticket-details />
+    </div>
+
+    {{-- Ticketing → Sales form (no Excel) --}}
+    <div
+        class="dashboard-view dashboard-view--panel"
+        x-show="activeModule === 'ticketing' && activeOption === 'reports' && !viewingMyAttendance && !viewingMyAccount"
+        x-cloak
+        x-transition.opacity.duration.200ms>
+        <livewire:admin.accounts.sales-report :entry-only="true" access-module="ticketing" access-feature="reports" key="ticketing-sales-report" />
     </div>
 
     {{-- Accounts → Payments (Livewire) --}}
@@ -310,7 +328,7 @@
         x-show="activeModule === 'accounts' && activeOption === 'reports' && !viewingMyAttendance && !viewingMyAccount"
         x-cloak
         x-transition.opacity.duration.200ms>
-        <livewire:admin.accounts.sales-report />
+        <livewire:admin.accounts.sales-report key="accounts-sales-report" />
     </div>
 
     {{-- Accounts → Umrah Sale Report (Livewire) --}}
@@ -319,7 +337,7 @@
         x-show="activeModule === 'accounts' && activeOption === 'umrah-sales-report' && !viewingMyAttendance && !viewingMyAccount"
         x-cloak
         x-transition.opacity.duration.200ms>
-        <livewire:admin.accounts.umrah-sale-report />
+        <livewire:admin.accounts.umrah-sale-report key="accounts-umrah-sale-report" />
     </div>
 
     {{-- My Daily Attendance (profile menu OR Attendance module) --}}

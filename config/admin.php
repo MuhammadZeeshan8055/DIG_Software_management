@@ -35,6 +35,7 @@ return [
                 ['key' => 'import-ticket-details', 'label' => 'Import Ticket Details', 'route' => null],
                 ['key' => 'ticket-history', 'label' => 'Ticket History', 'route' => null],
                 ['key' => 'pnr-search', 'label' => 'PNR Search', 'route' => null],
+                ['key' => 'reports', 'label' => 'Sales Report', 'route' => null],
             ],
         ],
         [
@@ -53,6 +54,7 @@ return [
                 ['key' => 'monthly-hotel-bookings-rates', 'label' => 'Voucher Records', 'route' => null],
                 ['key' => 'insurance', 'label' => 'Insurance', 'route' => null],
                 ['key' => 'haj-packages', 'label' => 'Haj Packages', 'route' => null],
+                ['key' => 'umrah-sales-report', 'label' => 'Umrah Sale Report', 'route' => null],
             ],
         ],
         // [

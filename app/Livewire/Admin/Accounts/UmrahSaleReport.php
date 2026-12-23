@@ -7,6 +7,7 @@ use App\Models\UmrahSaleEntry;
 use App\Services\UmrahSaleSheetImporter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -15,6 +16,15 @@ class UmrahSaleReport extends Component
 {
     use ConfirmsDeletion;
     use WithFileUploads;
+
+    #[Locked]
+    public bool $entryOnly = false;
+
+    #[Locked]
+    public string $accessModule = 'accounts';
+
+    #[Locked]
+    public string $accessFeature = 'umrah-sales-report';
 
     public $excelFile;
 
@@ -61,10 +71,33 @@ class UmrahSaleReport extends Component
 
     public string $received = '0';
 
-    public function mount(): void
+    public ?int $editingId = null;
+
+    public function mount(bool $entryOnly = false, string $accessModule = 'accounts', string $accessFeature = 'umrah-sales-report'): void
     {
+        $this->entryOnly = $entryOnly;
+        $this->accessModule = $accessModule;
+        $this->accessFeature = $accessFeature;
         $this->report_month = now()->format('Y-m');
         $this->sale_date = now()->toDateString();
+    }
+
+    private function canAccess(): bool
+    {
+        return auth()->user()->canView($this->accessModule, $this->accessFeature);
+    }
+
+    private function canChange(?UmrahSaleEntry $entry): bool
+    {
+        if (! $entry || ! $this->canAccess()) {
+            return false;
+        }
+
+        if (auth()->user()->isAdmin()) {
+            return true;
+        }
+
+        return (int) $entry->user_id === (int) auth()->id();
     }
 
     public function updatedExcelFile(): void
@@ -97,6 +130,7 @@ class UmrahSaleReport extends Component
     /** Read file → ask replace if month has data → else import */
     public function requestImport(): void
     {
+        abort_unless(! $this->entryOnly, 403);
         $this->guardAccess();
         $this->clearMessages();
         $this->validateImportFile();
@@ -196,15 +230,55 @@ class UmrahSaleReport extends Component
         $row = $this->buildRowFromForm();
         $month = substr($row['sale_date'], 0, 7);
 
-        UmrahSaleEntry::create(array_merge($row, [
-            'report_month' => $month,
-            'original_filename' => 'manual-entry',
-            'user_id' => auth()->id(),
-        ]));
+        if ($this->editingId) {
+            $entry = UmrahSaleEntry::find($this->editingId);
+            abort_unless($this->canChange($entry), 403);
+            $entry->update(array_merge($row, [
+                'report_month' => $month,
+            ]));
+            $this->successMessage = 'Umrah sale entry updated.';
+        } else {
+            UmrahSaleEntry::create(array_merge($row, [
+                'report_month' => $month,
+                'original_filename' => 'manual-entry',
+                'user_id' => auth()->id(),
+            ]));
+            $this->successMessage = 'Umrah sale entry saved.';
+        }
 
         $this->report_month = $month;
         $this->resetEntryForm();
-        $this->successMessage = 'Umrah sale entry saved.';
+    }
+
+    public function startEdit(int $id): void
+    {
+        $entry = UmrahSaleEntry::find($id);
+        abort_unless($this->canChange($entry), 403);
+
+        $this->editingId = $entry->id;
+        $this->sale_date = optional($entry->sale_date)->toDateString() ?: now()->toDateString();
+        $this->booking_id = (string) ($entry->booking_id ?? '');
+        $this->passenger_name = (string) $entry->passenger_name;
+        $this->passport_no = (string) ($entry->passport_no ?? '');
+        $this->total_pax = (string) ($entry->total_pax ?: 1);
+        $this->airline = (string) ($entry->airline ?? '');
+        $this->air_ticket_pp = (string) $entry->air_ticket_pp;
+        $this->visa_cost_pp = (string) $entry->visa_cost_pp;
+        $this->makkah_hotel_pp = (string) $entry->makkah_hotel_pp;
+        $this->madinah_hotel_pp = (string) $entry->madinah_hotel_pp;
+        $this->ziarat_pp = (string) $entry->ziarat_pp;
+        $this->transport_pp = (string) $entry->transport_pp;
+        $this->other_expense_pp = (string) $entry->other_expense_pp;
+        $this->agent_profit_pp = (string) $entry->agent_profit_pp;
+        $this->received = (string) $entry->received;
+        $this->successMessage = null;
+        $this->errorMessage = null;
+        $this->resetValidation();
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->resetEntryForm();
     }
 
     /** @return array<string, mixed> */
@@ -286,6 +360,7 @@ class UmrahSaleReport extends Component
 
     private function resetEntryForm(): void
     {
+        $this->editingId = null;
         $this->sale_date = now()->toDateString();
         $this->booking_id = '';
         $this->passenger_name = '';
@@ -320,9 +395,14 @@ class UmrahSaleReport extends Component
 
     public function deleteEntry(int $id): void
     {
-        abort_unless(auth()->user()->isAdmin(), 403);
+        $entry = UmrahSaleEntry::find($id);
+        abort_unless($this->canChange($entry), 403);
 
-        if (UmrahSaleEntry::find($id)?->delete()) {
+        if ($this->editingId === $id) {
+            $this->resetEntryForm();
+        }
+
+        if ($entry && $entry->delete()) {
             $this->successMessage = 'Deleted successfully.';
         }
     }
@@ -334,13 +414,19 @@ class UmrahSaleReport extends Component
 
     public function render()
     {
-        $canView = auth()->user()->canView('accounts', 'umrah-sales-report');
+        $canView = $this->canAccess();
         $month = $this->report_month ?: now()->format('Y-m');
+
+        $entries = UmrahSaleEntry::query()->forMonth($month);
+
+        if ($this->entryOnly) {
+            $entries->where('user_id', auth()->id());
+        }
 
         return view('livewire.admin.accounts.umrah-sale-report', [
             'denied' => ! $canView,
             'entries' => $canView
-                ? UmrahSaleEntry::query()->forMonth($month)->orderBy('sale_date')->orderBy('id')->get()
+                ? $entries->orderBy('sale_date')->orderBy('id')->get()
                 : collect(),
             'totals' => $canView
                 ? UmrahSaleEntry::totalsForMonth($month)
@@ -360,7 +446,7 @@ class UmrahSaleReport extends Component
 
     private function guardAccess(): void
     {
-        abort_unless(auth()->user()->canView('accounts', 'umrah-sales-report'), 403);
+        abort_unless($this->canAccess(), 403);
     }
 
     private function clearMessages(): void
@@ -431,6 +517,7 @@ class UmrahSaleReport extends Component
 
     private function saveRows(array $rows, bool $replace): void
     {
+        abort_unless(! $this->entryOnly, 403);
         $this->guardAccess();
 
         $month = $this->mainMonthFromRows($rows) ?? $this->report_month;
