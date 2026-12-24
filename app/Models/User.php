@@ -115,10 +115,14 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->permissions()
+        if ($this->permissions()
             ->where('module_key', $module)
             ->where('feature_key', $feature)
-            ->exists();
+            ->exists()) {
+            return true;
+        }
+
+        return $this->hasModuleReportAccess($module, $feature);
     }
 
     /**
@@ -131,11 +135,37 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->permissions()
+        if ($this->permissions()
             ->where('module_key', $module)
             ->where('feature_key', $feature)
             ->where('access', 'manage')
-            ->exists();
+            ->exists()) {
+            return true;
+        }
+
+        return $this->hasModuleReportAccess($module, $feature, 'manage');
+    }
+
+    /**
+     * Sales Report follows Ticketing access.
+     * Umrah Sale Report follows Umrah & Hajj access.
+     */
+    private function hasModuleReportAccess(string $module, string $feature, ?string $access = null): bool
+    {
+        $allowed = ($module === 'ticketing' && $feature === 'reports')
+            || ($module === 'hotel-vouchers' && $feature === 'umrah-sales-report');
+
+        if (! $allowed) {
+            return false;
+        }
+
+        $query = $this->permissions()->where('module_key', $module);
+
+        if ($access !== null) {
+            $query->where('access', $access);
+        }
+
+        return $query->exists();
     }
 
     /**
