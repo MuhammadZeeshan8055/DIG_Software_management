@@ -17,8 +17,6 @@ return new class extends Migration
             $table->decimal('payable', 14, 2)->default(0);
             $table->decimal('received', 14, 2)->default(0);
             $table->string('via', 120)->nullable();
-            $table->decimal('gross_profit', 14, 2)->nullable();
-            $table->decimal('loss', 14, 2)->nullable();
             $table->decimal('profit', 14, 2)->nullable(); // Net Profit/Loss
             $table->string('report_month', 7)->index(); // Y-m e.g. 2026-10
             $table->string('original_filename')->nullable();
