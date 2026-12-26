@@ -77,9 +77,7 @@
                             @mouseenter="$el.classList.add('nav-touched')"
                         >
                             <span class="admin-nav-link__inner">
-                                <span class="admin-nav-link__icon-box">
-                                    <x-admin-icon name="chart" :size="15" />
-                                </span>
+                                <span class="admin-nav-link__icon-box" x-html="navIcon(currentModule().icon || 'chart')"></span>
                                 <span class="admin-nav-link__label">Module Dashboard</span>
                             </span>
                         </button>
@@ -94,14 +92,7 @@
                                 @mouseenter="$el.classList.add('nav-touched')"
                             >
                                 <span class="admin-nav-link__inner">
-                                    <span class="admin-nav-link__icon-box">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                            <polyline points="14 2 14 8 20 8"/>
-                                            <line x1="8" y1="13" x2="16" y2="13"/>
-                                            <line x1="8" y1="17" x2="13" y2="17"/>
-                                        </svg>
-                                    </span>
+                                    <span class="admin-nav-link__icon-box" x-html="navIcon(child.icon || 'file-text')"></span>
                                     <span class="admin-nav-link__label" x-text="child.label"></span>
                                 </span>
                             </button>

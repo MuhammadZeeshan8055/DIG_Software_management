@@ -2,6 +2,19 @@
 $modulesList = $modules ?? config('admin.modules', []);
 $modulesMap = collect($modulesList)->keyBy('key')->all();
 $workspace = $workspace ?? config('admin_workspace', []);
+$sidebarIconNames = collect($modulesList)
+    ->flatMap(function (array $module) {
+        return collect($module['children'] ?? [])
+            ->pluck('icon')
+            ->push($module['icon'] ?? null);
+    })
+    ->push('grid', 'chart', 'file-text')
+    ->filter()
+    ->unique()
+    ->values();
+$sidebarIcons = $sidebarIconNames->mapWithKeys(function (string $name) {
+    return [$name => view('components.admin-icon', ['name' => $name, 'size' => 15])->render()];
+})->all();
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -77,6 +90,7 @@ $workspace = $workspace ?? config('admin_workspace', []);
         viewingMyAccount: false,
         modules: @js($modulesMap),
         workspace: @js($workspace),
+        sidebarIcons: @js($sidebarIcons),
         lastPageKey: 'dhothar_last_page',
 
         init() {
@@ -250,6 +264,10 @@ $workspace = $workspace ?? config('admin_workspace', []);
             this.$nextTick(() => {
                 window.dispatchEvent(new CustomEvent(eventName));
             });
+        },
+
+        navIcon(name) {
+            return this.sidebarIcons[name] || this.sidebarIcons['file-text'] || '';
         },
 
         currentModule() {
