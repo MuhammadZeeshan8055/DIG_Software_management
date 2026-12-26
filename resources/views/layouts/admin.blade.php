@@ -50,6 +50,12 @@ $workspace = $workspace ?? config('admin_workspace', []);
                     if ($event.detail.option === 'umrah-sales-report') {
                         window.dispatchEvent(new CustomEvent('umrah-sales-report-panel-opened'));
                     }
+                    if ($event.detail.option === 'visa-sales-report') {
+                        window.dispatchEvent(new CustomEvent('visa-sales-report-panel-opened'));
+                    }
+                    if ($event.detail.option === 'study-visa-sales-report') {
+                        window.dispatchEvent(new CustomEvent('study-visa-sales-report-panel-opened'));
+                    }
                     if ($event.detail.option === 'my-queue') {
                         window.dispatchEvent(new CustomEvent('my-queue-panel-opened'));
                     }
@@ -222,6 +228,8 @@ $workspace = $workspace ?? config('admin_workspace', []);
                 'invoices': 'invoices-panel-opened',
                 'reports': 'sales-report-panel-opened',
                 'umrah-sales-report': 'umrah-sales-report-panel-opened',
+                'visa-sales-report': 'visa-sales-report-panel-opened',
+                'study-visa-sales-report': 'study-visa-sales-report-panel-opened',
                 'users': 'users-panel-opened',
                 'desks': 'desks-panel-opened',
                 'leave-approvals': 'leave-approvals-panel-opened',
@@ -374,6 +382,12 @@ $workspace = $workspace ?? config('admin_workspace', []);
             }
             if (key === 'umrah-sales-report') {
                 window.dispatchEvent(new CustomEvent('umrah-sales-report-panel-opened'));
+            }
+            if (key === 'visa-sales-report') {
+                window.dispatchEvent(new CustomEvent('visa-sales-report-panel-opened'));
+            }
+            if (key === 'study-visa-sales-report') {
+                window.dispatchEvent(new CustomEvent('study-visa-sales-report-panel-opened'));
             }
             if (key === 'users') {
                 window.dispatchEvent(new CustomEvent('users-panel-opened'));

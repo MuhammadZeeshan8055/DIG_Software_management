@@ -83,7 +83,7 @@ return [
         [
             'key' => 'study-visit-visa',
             'title' => 'Study & Visit Visa',
-            'description' => 'Visit visa, Group Tour, Student Consultancy, Client Details',
+            'description' => 'Visit visa, Group Tour, Student Consultancy, Client Details, Visit Visa, Study Visa',
             'icon' => 'chart',
             'status' => 'active',
             'children' => [
@@ -91,6 +91,8 @@ return [
                 ['key' => 'group-tour-consultancy', 'label' => 'Group Tour Consultancy', 'route' => null],
                 ['key' => 'student-consultancy', 'label' => 'Student Consultancy', 'route' => null],
                 ['key' => 'client-details', 'label' => 'Client Details', 'route' => null],
+                ['key' => 'visa-sales-report', 'label' => 'Visit Visa', 'route' => null],
+                ['key' => 'study-visa-sales-report', 'label' => 'Study Visa', 'route' => null],
             ],
         ],
         [
@@ -105,6 +107,8 @@ return [
                 ['key' => 'payments', 'label' => 'Payments', 'route' => null],
                 ['key' => 'reports', 'label' => 'Sales Report', 'route' => null],
                 ['key' => 'umrah-sales-report', 'label' => 'Umrah Sale Report', 'route' => null],
+                ['key' => 'visa-sales-report', 'label' => 'Visit Visa', 'route' => null],
+                ['key' => 'study-visa-sales-report', 'label' => 'Study Visa', 'route' => null],
             ],
         ],
         [

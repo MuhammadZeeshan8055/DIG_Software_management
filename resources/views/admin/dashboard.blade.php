@@ -95,7 +95,7 @@
     {{-- Module workspace (replaces overview) --}}
     <div
         class="dashboard-view module-workspace"
-        x-show="activeModule && activeModule !== 'daily-visitors' && activeModule !== 'my-visitors' && !viewingMyAttendance && !viewingMyAccount && activeOption !== 'office-settings' && activeOption !== 'import-ticket-details' && activeOption !== 'payments' && activeOption !== 'bank-accounts' && activeOption !== 'invoices' && activeOption !== 'reports' && activeOption !== 'umrah-sales-report' && activeOption !== 'users' && activeOption !== 'desks' && activeOption !== 'my-daily-attendance' && activeOption !== 'staff-daily-attendance' && activeOption !== 'apply-leave' && activeOption !== 'leave-approvals' && activeOption !== 'holidays' && activeOption !== 'salary-slips' && activeOption !== 'register' && activeOption !== 'list' && activeOption !== 'my-queue' && activeOption !== 'reminders-list' && !(activeModule === 'hotel-vouchers' && activeOption === 'hotel-vouchers')"
+        x-show="activeModule && activeModule !== 'daily-visitors' && activeModule !== 'my-visitors' && !viewingMyAttendance && !viewingMyAccount && activeOption !== 'office-settings' && activeOption !== 'import-ticket-details' && activeOption !== 'payments' && activeOption !== 'bank-accounts' && activeOption !== 'invoices' && activeOption !== 'reports' && activeOption !== 'umrah-sales-report' && activeOption !== 'visa-sales-report' && activeOption !== 'study-visa-sales-report' && activeOption !== 'users' && activeOption !== 'desks' && activeOption !== 'my-daily-attendance' && activeOption !== 'staff-daily-attendance' && activeOption !== 'apply-leave' && activeOption !== 'leave-approvals' && activeOption !== 'holidays' && activeOption !== 'salary-slips' && activeOption !== 'register' && activeOption !== 'list' && activeOption !== 'my-queue' && activeOption !== 'reminders-list' && !(activeModule === 'hotel-vouchers' && activeOption === 'hotel-vouchers')"
         x-cloak
         x-transition:enter="dash-enter"
         x-transition:enter-start="dash-enter-start"
@@ -208,7 +208,7 @@
                 {{-- Other option tables (static demo data) --}}
                 <div
                     class="module-panel"
-                    x-show="activeOption && activeOption !== 'import-ticket-details' && activeOption !== 'payments' && activeOption !== 'bank-accounts' && activeOption !== 'my-daily-attendance' && activeOption !== 'invoices' && activeOption !== 'reports' && activeOption !== 'umrah-sales-report' && activeOption !== 'staff-daily-attendance' && activeOption !== 'office-settings' && activeOption !== 'apply-leave' && activeOption !== 'leave-approvals' && activeOption !== 'holidays' && activeOption !== 'salary-slips' && activeOption !== 'users' && activeOption !== 'desks' && activeOption !== 'register' && activeOption !== 'list' && activeOption !== 'my-queue' && activeOption !== 'reminders-list' && activeOption !== 'hotel-vouchers'"
+                    x-show="activeOption && activeOption !== 'import-ticket-details' && activeOption !== 'payments' && activeOption !== 'bank-accounts' && activeOption !== 'my-daily-attendance' && activeOption !== 'invoices' && activeOption !== 'reports' && activeOption !== 'umrah-sales-report' && activeOption !== 'visa-sales-report' && activeOption !== 'study-visa-sales-report' && activeOption !== 'staff-daily-attendance' && activeOption !== 'office-settings' && activeOption !== 'apply-leave' && activeOption !== 'leave-approvals' && activeOption !== 'holidays' && activeOption !== 'salary-slips' && activeOption !== 'users' && activeOption !== 'desks' && activeOption !== 'register' && activeOption !== 'list' && activeOption !== 'my-queue' && activeOption !== 'reminders-list' && activeOption !== 'hotel-vouchers'"
                     x-cloak
                     x-transition.opacity.duration.200ms>
                     <template x-if="currentTable()">
@@ -295,6 +295,24 @@
         <livewire:admin.accounts.sales-report :entry-only="true" access-module="ticketing" access-feature="reports" key="ticketing-sales-report" />
     </div>
 
+    {{-- Study & Visit Visa → Visit Visa form --}}
+    <div
+        class="dashboard-view dashboard-view--panel"
+        x-show="activeModule === 'study-visit-visa' && activeOption === 'visa-sales-report' && !viewingMyAttendance && !viewingMyAccount"
+        x-cloak
+        x-transition.opacity.duration.200ms>
+        <livewire:admin.accounts.visit-visa-sale-report :entry-only="true" access-module="study-visit-visa" access-feature="visa-sales-report" key="visa-sales-form" />
+    </div>
+
+    {{-- Study & Visit Visa → Study Visa form --}}
+    <div
+        class="dashboard-view dashboard-view--panel"
+        x-show="activeModule === 'study-visit-visa' && activeOption === 'study-visa-sales-report' && !viewingMyAttendance && !viewingMyAccount"
+        x-cloak
+        x-transition.opacity.duration.200ms>
+        <livewire:admin.accounts.study-visa-sale-report :entry-only="true" access-module="study-visit-visa" access-feature="study-visa-sales-report" key="study-visa-sales-form" />
+    </div>
+
     {{-- Accounts → Payments (Livewire) --}}
     <div
         class="dashboard-view dashboard-view--panel"
@@ -338,6 +356,24 @@
         x-cloak
         x-transition.opacity.duration.200ms>
         <livewire:admin.accounts.umrah-sale-report key="accounts-umrah-sale-report" />
+    </div>
+
+    {{-- Accounts → Visit Visa (Livewire) --}}
+    <div
+        class="dashboard-view dashboard-view--panel"
+        x-show="activeModule === 'accounts' && activeOption === 'visa-sales-report' && !viewingMyAttendance && !viewingMyAccount"
+        x-cloak
+        x-transition.opacity.duration.200ms>
+        <livewire:admin.accounts.visit-visa-sale-report key="accounts-visa-sale-report" />
+    </div>
+
+    {{-- Accounts → Study Visa (Livewire) --}}
+    <div
+        class="dashboard-view dashboard-view--panel"
+        x-show="activeModule === 'accounts' && activeOption === 'study-visa-sales-report' && !viewingMyAttendance && !viewingMyAccount"
+        x-cloak
+        x-transition.opacity.duration.200ms>
+        <livewire:admin.accounts.study-visa-sale-report key="accounts-study-visa-sale-report" />
     </div>
 
     {{-- My Daily Attendance (profile menu OR Attendance module) --}}

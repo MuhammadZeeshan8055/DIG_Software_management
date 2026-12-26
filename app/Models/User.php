@@ -149,11 +149,14 @@ class User extends Authenticatable
     /**
      * Sales Report follows Ticketing access.
      * Umrah Sale Report follows Umrah & Hajj access.
+     * Visit Visa / Study Visa sale reports follow Study & Visit Visa / Accounts access.
      */
     private function hasModuleReportAccess(string $module, string $feature, ?string $access = null): bool
     {
         $allowed = ($module === 'ticketing' && $feature === 'reports')
-            || ($module === 'hotel-vouchers' && $feature === 'umrah-sales-report');
+            || ($module === 'hotel-vouchers' && $feature === 'umrah-sales-report')
+            || ($module === 'study-visit-visa' && in_array($feature, ['visa-sales-report', 'study-visa-sales-report'], true))
+            || ($module === 'accounts' && in_array($feature, ['visa-sales-report', 'study-visa-sales-report'], true));
 
         if (! $allowed) {
             return false;
